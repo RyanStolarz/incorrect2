@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Care Hero</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#111;font-family:'Trebuchet MS',Arial,sans-serif;}
+  canvas{display:block;}
+
+  #blocker{position:absolute;inset:0;background:rgba(10,15,30,0.92);color:#fff;display:flex;
+    align-items:center;justify-content:center;z-index:50;text-align:center;}
+  #startPanel{max-width:560px;padding:30px;background:#1b2740;border-radius:18px;border:3px solid #ffb703;}
+  #startPanel h1{margin-top:0;color:#ffb703;}
+  #startPanel button{background:#ffb703;color:#1b2740;border:none;padding:14px 28px;font-size:18px;
+    border-radius:10px;cursor:pointer;font-weight:bold;margin-top:12px;}
+  #startPanel button:hover{background:#ffd166;}
+  #startPanel .controls{font-size:13px;opacity:0.85;margin-top:10px;line-height:1.5;}
+
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:10;font-size:14px;color:#fff;}
+  #crosshair{position:absolute;top:50%;left:50%;width:10px;height:10px;margin:-5px;border-radius:50%;
+    border:2px solid rgba(255,255,255,0.8);transition:all .1s;}
+  #crosshair.active{background:#ffd166;border-color:#ffd166;transform:scale(1.6);}
+  #tooltip{position:absolute;top:56%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.65);
+    padding:6px 14px;border-radius:8px;white-space:nowrap;display:none;}
+
+  #checklist{position:absolute;top:84px;left:16px;background:rgba(10,15,30,0.78);border:2px solid #ffb703;
+    border-radius:12px;padding:12px 16px;min-width:230px;color:#fff;}
+  #checklist h3{margin:0 0 6px;color:#ffd166;font-size:15px;}
+  #checklist ul{list-style:none;margin:0;padding:0;font-size:13px;}
+  #checklist li{margin:4px 0;opacity:0.6;}
+  #checklist li.done{opacity:1;color:#8affa0;text-decoration:line-through;}
+
+  #healthWrap{position:absolute;top:16px;left:16px;background:rgba(10,15,30,0.78);border:2px solid #ffb703;
+    border-radius:12px;padding:10px 14px;color:#fff;width:230px;pointer-events:none;}
+  #healthWrap .lbl{font-size:12px;color:#ffd166;margin-bottom:4px;display:flex;justify-content:space-between;}
+  #healthBarBg{background:#0e1626;border-radius:8px;height:16px;width:100%;overflow:hidden;}
+  #healthBarFill{height:100%;width:100%;background:linear-gradient(90deg,#8affa0,#ffd166);transition:width .3s, background .3s;}
+
+  #teleportMenu{position:absolute;top:16px;right:16px;display:flex;flex-direction:column;gap:6px;pointer-events:all;}
+  #teleportMenu button{background:#1b2740;color:#fff;border:2px solid #ffb703;border-radius:8px;
+    padding:8px 12px;cursor:pointer;font-size:12px;text-align:left;}
+  #teleportMenu button.complete{border-color:#8affa0;color:#8affa0;}
+  #teleportMenu button:hover{background:#2a3a5c;}
+
+  #subtitleBox{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);max-width:560px;
+    background:rgba(10,15,30,0.88);border:2px solid #ffb703;border-radius:14px;padding:12px 18px;
+    display:none;color:#fff;}
+  #subtitleBox b{color:#ffd166;}
+
+  #voiceToggle{position:absolute;bottom:16px;right:16px;pointer-events:all;color:#fff;font-size:12px;
+    background:rgba(10,15,30,0.7);padding:6px 10px;border-radius:8px;}
+
+  #damageFlash{position:absolute;inset:0;pointer-events:none;z-index:25;background:rgba(214,40,40,0.0);
+    transition:background .15s;}
+
+  .modal-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;
+    justify-content:center;z-index:40;pointer-events:all;}
+  .modal-overlay.show{display:flex;}
+  .modal-box{background:#1b2740;border:3px solid #ffb703;border-radius:16px;padding:24px;max-width:480px;
+    color:#fff;text-align:center;}
+  .modal-box h2{color:#ffd166;margin-top:0;}
+  .modal-box button{background:#ffb703;color:#1b2740;border:none;padding:10px 18px;border-radius:8px;
+    cursor:pointer;font-weight:bold;margin:6px;}
+  .modal-box button.secondary{background:#3a4a6b;color:#fff;}
+  .modal-box button:hover{filter:brightness(1.1);}
+  .choiceGroup{display:flex;flex-direction:column;gap:10px;margin-top:12px;}
+  .choiceGroup button{margin:0;}
+
+  #clockFace{width:220px;height:220px;border-radius:50%;background:#fffbe9;border:6px solid #ffb703;
+    position:relative;margin:14px auto;}
+  .hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;background:#1b2740;border-radius:3px;cursor:grab;}
+  #hourHand{width:7px;height:60px;margin-left:-3.5px;}
+  #minuteHand{width:5px;height:88px;margin-left:-2.5px;background:#d62828;}
+  #digitalReadout{font-size:22px;font-weight:bold;margin-top:6px;color:#ffd166;}
+
+  .bar-wrap{background:#0e1626;border-radius:8px;height:16px;width:100%;overflow:hidden;margin:10px 0;}
+  .bar-fill{background:#8affa0;height:100%;width:0%;transition:width .1s;}
+
+  #reactionVignette{position:absolute;inset:0;pointer-events:none;z-index:30;display:none;
+    box-shadow:inset 0 0 160px 60px rgba(214,40,40,0.65);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:0.5;}50%{opacity:1;}}
+
+  #syringeTrack{position:relative;width:260px;height:40px;background:#0e1626;border-radius:10px;margin:14px auto;}
+  #syringeFill{position:absolute;left:0;top:0;bottom:0;background:#8ecae6;border-radius:10px;width:0%;}
+  #unitLabel{margin-top:6px;font-size:18px;color:#ffd166;}
+</style>
+</head>
+<body>
+
+<div id="blocker">
+  <div id="startPanel">
+    <h1>🐿️🦫 Home Care Hero</h1>
+    <p>Learn to safely handle at-home medical care — meds, EpiPens, PICC lines, and insulin — with your buddy <b>Chip Chillbill</b>!</p>
+    <button id="startBtn">Start Training</button>
+    <div class="controls">
+      <b>WASD</b> move &nbsp; <b>Mouse</b> look &nbsp; <b>E</b> interact &nbsp; <b>Esc</b> pause<br>
+      Walk up to any glowing station and press E. Stations are independent — any order! <br>
+      Mistakes cost health. Keep calm, read carefully, and think before you choose.
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="tooltip">[E] Interact</div>
+  <div id="healthWrap">
+    <div class="lbl"><span>❤️ Confidence</span><span id="healthNum">100</span></div>
+    <div id="healthBarBg"><div id="healthBarFill"></div></div>
+  </div>
+  <div id="checklist"><h3>Walk to a station...</h3><ul></ul></div>
+  <div id="subtitleBox"><b id="speakerName">Chip:</b> <span id="speakerText"></span></div>
+</div>
+<div id="teleportMenu"></div>
+<div id="voiceToggle"><label><input type="checkbox" id="voiceCheck" checked> 🔊 Chip's Voice</label></div>
+<div id="reactionVignette"></div>
+<div id="damageFlash"></div>
+
+<!-- ===================== MODALS ===================== -->
+
+<div class="modal-overlay" id="modal-label">
+  <div class="modal-box">
+    <h2>💊 Medication Label</h2>
+    <p id="labelText" style="text-align:left;background:#0e1626;padding:10px;border-radius:8px;"></p>
+    <button onclick="medFns.labelDone();">Got it — let's figure out what to do with it</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-store">
+  <div class="modal-box">
+    <h2>🔒 Store the Medication</h2>
+    <p>Where should this opioid medication go?</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="medFns.storeChoice(false)">Leave it out on the counter, handy for next time</button>
+      <button class="secondary" onclick="medFns.storeChoice(true)">Put it away in the locked cabinet</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-clock">
+  <div class="modal-box">
+    <h2>⏰ Set the Next Dose Time</h2>
+    <p id="rxText" style="font-size:13px;opacity:0.85;"></p>
+    <div id="clockFace">
+      <div class="hand" id="hourHand"></div>
+      <div class="hand" id="minuteHand"></div>
+    </div>
+    <div id="digitalReadout">08:00</div>
+    <p style="font-size:12px;opacity:0.8;">Drag the hands — black = hour, red = minute</p>
+    <button onclick="medFns.confirmClock()">Confirm Dose Time</button>
+    <button class="secondary" onclick="closeModal('modal-clock')">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-epipen">
+  <div class="modal-box">
+    <h2>💉 EpiPen Case</h2>
+    <p id="epiStepText">Step 1: Remove the blue safety cap</p>
+    <button id="epiCapBtn" onclick="epiFns.removeCap()">Remove Blue Safety Cap</button>
+    <div id="epiThighStep" style="display:none;">
+      <p>Where do you administer the injection? Press firmly and hold for a count of three.</p>
+      <div class="choiceGroup">
+        <button class="secondary" onmousedown="epiFns.startHold()" onmouseup="epiFns.stopHold()" onmouseleave="epiFns.stopHold()">Press into the Outer Thigh</button>
+        <button class="secondary" onclick="epiFns.startInnerArm()">Press into the Upper Arm</button>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="epiHoldBar"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-bag">
+  <div class="modal-box">
+    <h2>🧪 Inspect Nutrient Bag</h2>
+    <p>Check the bag before hanging it. What do you see?</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="piccFns.bagChoice(false)">Slightly cloudy, and past the date on the label</button>
+      <button class="secondary" onclick="piccFns.bagChoice(true)">Clear, and well within the date on the label</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-spike">
+  <div class="modal-box">
+    <h2>🧷 Spike the Bag</h2>
+    <p>Insert the tubing spike into the bag port.</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="piccFns.spike(true)">Line it up and push the spike straight in</button>
+      <button class="secondary" onclick="piccFns.spike(false)">Touch the tip to steady it, then push in</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-prime">
+  <div class="modal-box">
+    <h2>💧 Prime the Tubing</h2>
+    <p>Flick the tubing to clear the air bubble before connecting.</p>
+    <div class="bar-wrap"><div class="bar-fill" id="primeBar"></div></div>
+    <button onclick="piccFns.flick()">Flick Tubing</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-cleanconnect">
+  <div class="modal-box">
+    <h2>🧼 Clean &amp; Connect</h2>
+    <p>Scrub the PICC line cap with an alcohol wipe, then connect.</p>
+    <div class="bar-wrap"><div class="bar-fill" id="scrubBar"></div></div>
+    <button onmousedown="piccFns.startScrub()" onmouseup="piccFns.stopScrub()" onmouseleave="piccFns.stopScrub()">Hold to Scrub</button>
+    <button id="connectBtn" style="display:none;" onclick="piccFns.connect()">Connect Tubing & Start Pump</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-monitor">
+  <div class="modal-box">
+    <h2>👀 Monitor the Site</h2>
+    <p>How does the PICC insertion site look?</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="piccFns.monitor(false)">A little red and warm around the edges</button>
+      <button class="secondary" onclick="piccFns.monitor(true)">Clean and dry, matching the skin around it</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-glucometer">
+  <div class="modal-box">
+    <h2>🩸 Check Blood Sugar</h2>
+    <p id="glucoseResult">Press the button to prick your finger and test.</p>
+    <button onclick="insulinFns.testGlucose()">Test Blood Sugar</button>
+    <button class="secondary" id="glucoseContinue" style="display:none;" onclick="insulinFns.afterReading()">Continue</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-lowsugar">
+  <div class="modal-box">
+    <h2>⚠️ Low Blood Sugar!</h2>
+    <p>Your reading is low. What should you do first?</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="insulinFns.lowChoice(false)">Give yourself insulin to bring it into range</button>
+      <button class="secondary" onclick="insulinFns.lowChoice(true)">Drink a fast-acting sugar source, like juice</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-syringe">
+  <div class="modal-box">
+    <h2>💉 Draw Up Insulin</h2>
+    <p id="doseChartText"></p>
+    <div id="syringeTrack"><div id="syringeFill"></div></div>
+    <input type="range" min="0" max="20" value="0" id="unitSlider" style="width:260px;">
+    <div id="unitLabel">0 units</div>
+    <button onclick="insulinFns.confirmUnits()">Lock In Dose</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-inject">
+  <div class="modal-box">
+    <h2>💉 Inject</h2>
+    <p>Pinch your skin and choose where to inject.</p>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="insulinFns.injectSite(true)">Into the pinched fat of your abdomen</button>
+      <button class="secondary" onclick="insulinFns.injectSite(false)">Near a visible vein, for faster delivery</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-dispose">
+  <div class="modal-box">
+    <h2>🗑️ Dispose of the Needle</h2>
+    <div class="choiceGroup">
+      <button class="secondary" onclick="insulinFns.dispose(true)">Sharps container</button>
+      <button class="secondary" onclick="insulinFns.dispose(false)">Regular trash can</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-success">
+  <div class="modal-box">
+    <h2 id="successTitle">🏆 Great Job!</h2>
+    <p id="successText"></p>
+    <button onclick="closeModal('modal-success')">Nice!</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-gameover">
+  <div class="modal-box">
+    <h2>😮‍💨 Let's Take a Breather</h2>
+    <p>That's a few too many risky moves in a row. No worries — mistakes are how we learn. Let's reset your confidence and try that step again, carefully.</p>
+    <button onclick="restoreHealth()">I'm Ready — Continue</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* ================= BASIC SETUP ================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3e9d2);
+scene.fog = new THREE.Fog(0xf3e9d2, 18, 32);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 1.65, 2);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xfff3d6, 0x6b5a46, 1.0);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.3);
+sun.position.set(8,12,6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+const fillLight = new THREE.PointLight(0xffe9b0, 0.6, 20);
+fillLight.position.set(-6,4,6);
+scene.add(fillLight);
+const pendantLight = new THREE.PointLight(0xffe2a8, 0.5, 14);
+pendantLight.position.set(0,4.4,0);
+scene.add(pendantLight);
+
+/* ================= POINTER LOCK / MODAL MANAGEMENT =================
+   FIX: the old code re-locked the pointer inside closeModal() and unlocked it in openModal()
+   with no coordination. When one modal closed and another opened right away (or a lock request
+   was still pending), the lock/unlock events raced: either the pause "start menu" appeared on
+   top of the modal, or the pointer got locked while a modal was open so nothing was clickable.
+   Now: the start/pause screen is shown ONLY when no modal is open, a lock that lands while a
+   modal is open is immediately released, and re-locking is deferred and re-checked.            */
+const controls = new PointerLockControls(camera, document.body);
+const blocker = document.getElementById('blocker');
+const startBtn = document.getElementById('startBtn');
+const keys = {};
+
+function anyModalOpen(){ return !!document.querySelector('.modal-overlay.show'); }
+function showBlocker(){ blocker.style.display = 'flex'; }
+function hideBlocker(){ blocker.style.display = 'none'; }
+
+startBtn.addEventListener('click', ()=>controls.lock());
+controls.addEventListener('lock', ()=>{
+  if(anyModalOpen()){ controls.unlock(); return; }   // a modal opened while the lock request was pending
+  hideBlocker();
+  startBtn.textContent = 'Resume Training';
+});
+controls.addEventListener('unlock', ()=>{
+  for(const k in keys) keys[k] = false;
+  if(anyModalOpen()) return;                          // unlocked on purpose to use a modal
+  showBlocker();                                      // otherwise the player paused with Esc
+});
+document.addEventListener('pointerlockerror', ()=>{
+  if(!anyModalOpen() && !controls.isLocked) showBlocker();
+});
+// Safety net: if the pointer is free, nothing is open and the pause screen is hidden, a click re-locks.
+document.addEventListener('click', ()=>{
+  if(!controls.isLocked && !anyModalOpen() && blocker.style.display === 'none') controls.lock();
+});
+
+/* ================= HELPERS ================= */
+function stdMat(color, rough=0.75, metal=0.05){ return new THREE.MeshStandardMaterial({color, roughness:rough, metalness:metal}); }
+function rbox(w,h,d,color,radius=0.06, rough=0.7){
+  const geo = new RoundedBoxGeometry(w,h,d,4,radius);
+  const m = new THREE.Mesh(geo, stdMat(color,rough));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function box(w,h,d,x,y,z,color){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), stdMat(color));
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  scene.add(m); return m;
+}
+function canvasTexture(draw, w=256,h=128){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx = c.getContext('2d');
+  draw(ctx,w,h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+/* FIX: labels above objects were unreadable — a fixed 30px font was crammed onto a tiny
+   256x128 canvas and then stretched onto a small sprite. Now we render onto a bigger,
+   higher-res canvas and auto-shrink the font until the text actually fits with margin. */
+function makeSignSprite(text, scale=1){
+  const w=320, h=130;
+  const tex = canvasTexture((ctx,cw,ch)=>{
+    ctx.fillStyle='rgba(20,25,45,0.85)';
+    roundRect(ctx,0,0,cw,ch,22); ctx.fill();
+    ctx.strokeStyle='rgba(255,183,3,0.6)'; ctx.lineWidth=3;
+    roundRect(ctx,3,3,cw-6,ch-6,20); ctx.stroke();
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#ffd166';
+    let fontSize = 34;
+    let font = `bold %%MATHBLOCK0%%{fontSize}px Arial`;
+    }
+    ctx.fillText(text, cw/2, ch/2);
+  }, w, h);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true}));
+  const aspect = w/h;
+  const spriteH = 0.62*scale;
+  spr.scale.set(spriteH*aspect, spriteH, 1);
+  return spr;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/* ===== hotspot registry (invisible raycast targets + glowing sparkle indicator) ===== */
+const hotspotMeshes = [];
+const hotspotData = {};
+function hotspot(id, pos, color, label, radius=0.22){
+  const proxy = new THREE.Mesh(new THREE.SphereGeometry(radius,10,10),
+    new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.0, depthWrite:false}));
+  proxy.position.copy(pos);
+  proxy.userData.id = id;
+  scene.add(proxy);
+
+  const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.06,10,10),
+    new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending}));
+  sparkle.position.copy(pos).add(new THREE.Vector3(0,0.28,0));
+  scene.add(sparkle);
+
+  const lbl = makeSignSprite(label, 0.85);
+  lbl.position.copy(pos).add(new THREE.Vector3(0,0.55,0));
+  scene.add(lbl);
+
+  hotspotMeshes.push(proxy);
+  hotspotData[id] = {label, mesh:proxy, sparkle};
+  return proxy;
+}
+
+/* ===== simple furniture collision so new scenery doesn't get walked through oddly ===== */
+const colliders = [];
+function addCollider(x,z,r){ colliders.push({x,z,r}); }
+
+/* ================= ROOM (Pixar kitchen) ================= */
+const ROOM = 13;
+const floorTex = canvasTexture((ctx,w,h)=>{
+  ctx.fillStyle='#caa06a'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(90,60,30,0.35)'; ctx.lineWidth=3;
+  for(let i=0;i<=w;i+=w/8){ ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke(); }
+  for(let i=0;i<=h;i+=h/8){ ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(w,i); ctx.stroke(); }
+}, 512,512);
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+floorTex.repeat.set(10,10);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM*2, ROOM*2), new THREE.MeshStandardMaterial({map:floorTex, roughness:0.85}));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
+scene.add(floor);
+
+function wall(w,h,x,y,z,ry=0,color=0xf6ecd8){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.3), stdMat(color,0.9));
+  m.position.set(x,y,z); m.rotation.y = ry; m.receiveShadow = true;
+  scene.add(m); return m;
+}
+wall(ROOM*2,5,0,2.5,-ROOM, 0, 0xe8d9b8);
+wall(ROOM*2,5,0,2.5,ROOM, 0, 0xe8d9b8);
+wall(ROOM*2,5,-ROOM,2.5,0,Math.PI/2, 0xf0e3c6);
+wall(ROOM*2,5,ROOM,2.5,0,Math.PI/2, 0xf0e3c6);
+// baseboards (all four walls now, not just north/south)
+for(const z of [-ROOM,ROOM]){ box(ROOM*2,0.25,0.35,0,0.12,z===-ROOM?-ROOM+0.15:ROOM-0.15,0xffffff); }
+for(const x of [-ROOM,ROOM]){ box(0.35,0.25,ROOM*2,x===-ROOM?-ROOM+0.15:ROOM-0.15,0.12,0,0xffffff); }
+// ceiling, closing the room off nicely
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM*2, ROOM*2), stdMat(0xf7f1e3,0.95));
+ceiling.rotation.x = Math.PI/2; ceiling.position.y = 5; ceiling.receiveShadow = true;
+scene.add(ceiling);
+// ceiling beams for a little texture overhead
+for(let i=-1;i<=1;i++){
+  const beam = box(ROOM*2,0.12,0.18, 0,4.9,i*6, 0xd8c7a0);
+}
+
+/* ================= DECOR / SCENERY HELPERS ================= */
+function windowMesh(w=1.6,h=1.8){
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w+0.18,h+0.18,0.08), stdMat(0xffffff,0.5));
+  g.add(frame);
+  const skyTex = canvasTexture((ctx,cw,ch)=>{
+    const grad = ctx.createLinearGradient(0,0,0,ch);
+    grad.addColorStop(0,'#8ecae6'); grad.addColorStop(1,'#e8f6ff');
+    ctx.fillStyle=grad; ctx.fillRect(0,0,cw,ch);
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    for(let i=0;i<4;i++){ const cx=30+i*55, cy=35+((i%2)*14); ctx.beginPath(); ctx.ellipse(cx,cy,26,13,0,0,Math.PI*2); ctx.fill(); }
+    ctx.fillStyle='#8fae6b';
+    ctx.beginPath(); ctx.moveTo(0,ch); ctx.lineTo(0,ch*0.74); ctx.quadraticCurveTo(cw*0.3,ch*0.5,cw*0.6,ch*0.72); ctx.quadraticCurveTo(cw*0.85,ch*0.58,cw,ch*0.76); ctx.lineTo(cw,ch); ctx.fill();
+  },200,220);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:skyTex}));
+  pane.position.z = 0.045;
+  g.add(pane);
+  const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.05,h,0.1), stdMat(0xffffff,0.5)); vBar.position.z=0.055; g.add(vBar);
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(w,0.05,0.1), stdMat(0xffffff,0.5)); hBar.position.z=0.055; g.add(hBar);
+  return g;
+}
+function addWindow(x,z,ry,y=2.6,w=1.5,h=1.7){
+  const win = windowMesh(w,h);
+  win.position.set(x,y,z);
+  win.rotation.y = ry;
+  scene.add(win);
+}
+// north wall windows (face +z)
+addWindow(-4.5, -ROOM+0.2, 0);
+addWindow(4.5, -ROOM+0.2, 0);
+// south wall windows (face -z)
+addWindow(-4.5, ROOM-0.2, Math.PI);
+addWindow(4.5, ROOM-0.2, Math.PI);
+// west wall window (face +x)
+addWindow(-ROOM+0.2, 1.5, Math.PI/2);
+// east wall window (face -x)
+addWindow(ROOM-0.2, -1.5, -Math.PI/2);
+
+function potMesh(leafColor=0x6fae5e){
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.13,0.26,14), stdMat(0xb5673a,0.7));
+  pot.position.y = 0.13; pot.castShadow = true;
+  g.add(pot);
+  const dirt = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.03,14), stdMat(0x4a3621,0.9));
+  dirt.position.y = 0.265;
+  g.add(dirt);
+  for(let i=0;i<6;i++){
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.32,6), stdMat(leafColor,0.6));
+    const a = i/6*Math.PI*2;
+    leaf.position.set(Math.cos(a)*0.08, 0.42+Math.random()*0.08, Math.sin(a)*0.08);
+    leaf.rotation.x = (Math.random()-0.5)*0.4;
+    leaf.rotation.z = (Math.random()-0.5)*0.4;
+    leaf.castShadow = true;
+    g.add(leaf);
+  }
+  return g;
+}
+function posterMesh(drawFn, w=0.7, h=0.95){
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h+0.08,0.04), stdMat(0x6b4a2e,0.6));
+  g.add(frame);
+  const tex = canvasTexture(drawFn, 240, 320);
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex}));
+  art.position.z = 0.025;
+  g.add(art);
+  return g;
+}
+function rugMesh(radius, colorA, colorB){
+  const tex = canvasTexture((ctx,w,h)=>{
+    ctx.fillStyle = colorA; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = colorB; ctx.lineWidth = 10;
+    ctx.strokeRect(14,14,w-28,h-28);
+    ctx.beginPath(); ctx.arc(w/2,h/2,w*0.28,0,Math.PI*2); ctx.stroke();
+  },256,256);
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(radius,28), new THREE.MeshStandardMaterial({map:tex, roughness:0.95}));
+  rug.rotation.x = -Math.PI/2;
+  rug.position.y = 0.011;
+  rug.receiveShadow = true;
+  return rug;
+}
+function bookMesh(color, x, y, z){
+  const h = 0.18 + Math.random()*0.08;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.04,h,0.14), stdMat(color,0.6));
+  m.position.set(x,y+h/2,z);
+  m.rotation.z = (Math.random()-0.5)*0.05;
+  m.castShadow = true;
+  return m;
+}
+function mugMesh(color=0xffffff){
+  const g = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.04,0.08,14), stdMat(color,0.4));
+  cup.position.y = 0.04; g.add(cup);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.025,0.008,8,12,Math.PI*1.4), stdMat(color,0.4));
+  handle.position.set(0.045,0.04,0); handle.rotation.y = Math.PI/2;
+  g.add(handle);
+  return g;
+}
+function bowlOfFruitMesh(){
+  const g = new THREE.Group();
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.16,16,10,0,Math.PI*2,0,Math.PI/2), stdMat(0xe0c9a6,0.5));
+  g.add(bowl);
+  const fruitColors = [0xd62828,0xffb703,0x6fae5e,0xff6f00];
+  for(let i=0;i<5;i++){
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.055,10,10), stdMat(fruitColors[i%fruitColors.length],0.4));
+    const a = i/5*Math.PI*2;
+    f.position.set(Math.cos(a)*0.07, 0.07+Math.random()*0.03, Math.sin(a)*0.07);
+    f.castShadow = true;
+    g.add(f);
+  }
+  return g;
+}
+function soapDispenserMesh(){
+  const g = new THREE.Group();
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.035,0.12,10), stdMat(0x8ecae6,0.3,0.1));
+  bottle.position.y = 0.06; g.add(bottle);
+  const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.06,8), stdMat(0xcccccc,0.3,0.4));
+  pump.position.y = 0.15; g.add(pump);
+  return g;
+}
+function towelMesh(){
+  const g = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.18,0.02), stdMat(0xffffff,0.8));
+  return g;
+}
+function coatRackMesh(){
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.6,10), stdMat(0x5a3d26,0.6));
+  pole.position.y = 0.8; g.add(pole);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.26,0.04,14), stdMat(0x5a3d26,0.6));
+  base.position.y = 0.02; g.add(base);
+  for(let i=0;i<4;i++){
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035,0.01,6,10,Math.PI), stdMat(0x3a3a3a,0.5));
+    const a = i/4*Math.PI*2;
+    hook.position.set(Math.cos(a)*0.06, 1.45, Math.sin(a)*0.06);
+    hook.rotation.y = a;
+    g.add(hook);
+  }
+  const coat = rbox(0.26,0.5,0.1,0x4b6a8c,0.04,0.7);
+  coat.position.set(0.1,1.1,0.05);
+  g.add(coat);
+  return g;
+}
+function shoeMatMesh(){
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.4), stdMat(0x5a5a5a,0.9));
+  mat.rotation.x = -Math.PI/2; mat.position.y = 0.012;
+  return mat;
+}
+function tableMesh(w,d,legH){
+  const g = new THREE.Group();
+  const top = rbox(w,0.08,d,0xb5793f,0.02,0.6);
+  top.position.y = legH;
+  g.add(top);
+  const legOffsetsX = [-w/2+0.12, w/2-0.12], legOffsetsZ = [-d/2+0.12, d/2-0.12];
+  for(const lx of legOffsetsX) for(const lz of legOffsetsZ){
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,legH,10), stdMat(0x7a4f28,0.6));
+    leg.position.set(lx, legH/2, lz);
+    leg.castShadow = true;
+    g.add(leg);
+  }
+  return g;
+}
+function chairMesh(){
+  const g = new THREE.Group();
+  const seat = rbox(0.38,0.06,0.38,0x8d5a34,0.03,0.6);
+  seat.position.y = 0.45; g.add(seat);
+  const back = rbox(0.38,0.5,0.06,0x8d5a34,0.03,0.6);
+  back.position.set(0,0.72,-0.16); g.add(back);
+  for(const sx of [-0.15,0.15]) for(const sz of [-0.15,0.15]){
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.45,8), stdMat(0x6b4425,0.6));
+    leg.position.set(sx,0.225,sz); g.add(leg);
+  }
+  return g;
+}
+function ceilingFanMesh(){
+  const g = new THREE.Group();
+  const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.25,8), stdMat(0x3a3a3a,0.4));
+  mount.position.y = -0.12; g.add(mount);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.06,12), stdMat(0x2a2a2a,0.4));
+  g.add(hub);
+  const bladeGroup = new THREE.Group();
+  for(let i=0;i<4;i++){
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.02,0.1), stdMat(0x5a4328,0.6));
+    blade.position.x = 0.32;
+    const wrap = new THREE.Group();
+    wrap.add(blade);
+    wrap.rotation.y = i/4*Math.PI*2;
+    bladeGroup.add(wrap);
+  }
+  g.add(bladeGroup);
+  g.userData.blades = bladeGroup;
+  return g;
+}
+function shadeLampMesh(){
+  const g = new THREE.Group();
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01,0.01,0.6,6), stdMat(0x333333,0.4));
+  cord.position.y = 0.3; g.add(cord);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.25,0.22,16,1,true), stdMat(0xffd9a0,0.5));
+  shade.rotation.x = Math.PI; shade.position.y = -0.02;
+  g.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05,10,10), new THREE.MeshStandardMaterial({color:0xfff3c4, emissive:0xffecaa, emissiveIntensity:0.6}));
+  bulb.position.y = -0.06;
+  g.add(bulb);
+  return g;
+}
+function cuttingBoardMesh(){
+  const g = new THREE.Group();
+  const board = rbox(0.3,0.02,0.2,0xc9a06a,0.02,0.6);
+  g.add(board);
+  const knifeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.015,0.03), stdMat(0xcccccc,0.2,0.8));
+  knifeBlade.position.set(0.12,0.02,0.08);
+  g.add(knifeBlade);
+  const knifeHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.02,0.035), stdMat(0x3a2a1a,0.6));
+  knifeHandle.position.set(0.21,0.02,0.08);
+  g.add(knifeHandle);
+  return g;
+}
+function acornMesh(){
+  const g = new THREE.Group();
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.035,10,10,0,Math.PI*2,0,Math.PI/2), stdMat(0x5a3d26,0.6));
+  g.add(cap);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.03,10,10), stdMat(0xb5793f,0.5));
+  body.position.y = -0.025;
+  g.add(body);
+  return g;
+}
+function petBedMesh(){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.1,20), stdMat(0xd98e5a,0.8));
+  base.position.y = 0.05; g.add(base);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.33,0.07,10,24), stdMat(0xe8ac78,0.8));
+  rim.rotation.x = Math.PI/2; rim.position.y = 0.1;
+  g.add(rim);
+  const toy = acornMesh();
+  toy.scale.set(2.4,2.4,2.4);
+  toy.position.set(0.1,0.17,0.05);
+  g.add(toy);
+  return g;
+}
+function corkboardMesh(){
+  const g = new THREE.Group();
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.03), stdMat(0xc9a86a,0.9));
+  g.add(board);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.76,0.56,0.04), stdMat(0x7a4f28,0.6));
+  frame.position.z = -0.01;
+  g.add(frame);
+  const noteColors = [0xffe28a,0xa8e6a1,0xa8c8ff];
+  for(let i=0;i<3;i++){
+    const note = new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.1), new THREE.MeshBasicMaterial({color:noteColors[i]}));
+    note.position.set(-0.22+i*0.22, 0.1-((i%2)*0.1), 0.02);
+    note.rotation.z = (Math.random()-0.5)*0.2;
+    g.add(note);
+  }
+  return g;
+}
+
+/* --- scatter plants, posters, rugs, clutter around the room for life & character --- */
+const center = new THREE.Vector3(0,0,0);
+
+// center dining area
+const diningTable = tableMesh(1.6,0.9,0.75);
+diningTable.position.set(0,0,0);
+scene.add(diningTable);
+scene.add(rugMesh(2.3, 0xd9a86a, 0xb5793f).translateX(0));
+for(const [cx,cz] of [[-0.9,0],[0.9,0],[0,-0.65],[0,0.65]]){
+  const c = chairMesh();
+  c.position.set(cx,0,cz);
+  c.rotation.y = Math.atan2(-cz,-cx)+Math.PI/2;
+  scene.add(c);
+}
+const bowl = bowlOfFruitMesh();
+bowl.position.set(0.3,0.8,0.1);
+scene.add(bowl);
+const mug1 = mugMesh(0xffb703);
+mug1.position.set(-0.35,0.8,-0.15);
+scene.add(mug1);
+addCollider(0,0,1.15);
+
+// ceiling fan + hanging lamp above the dining table
+const fan = ceilingFanMesh();
+fan.position.set(0,4.75,0);
+scene.add(fan);
+const lamp = shadeLampMesh();
+lamp.position.set(0,4.4,2.4);
+scene.add(lamp);
+
+// potted plants scattered around corners & walls
+const plantSpots = [
+  [-11.5,-0.5], [11.5,-0.5], [-11.5,6], [11.5,6], [-6,-11.5], [6,11.5], [-0.3,11.5]
+];
+for(const [px,pz] of plantSpots){
+  const p = potMesh(Math.random()<0.5?0x6fae5e:0x4f8f5a);
+  p.position.set(px,0,pz);
+  scene.add(p);
+  addCollider(px,pz,0.25);
+}
+
+// wall posters for character (purely decorative, not gameplay hints)
+function handwashPoster(ctx,w,h){
+  ctx.fillStyle='#fdf6e3'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#2a6b3a'; ctx.font='bold 26px Arial'; ctx.textAlign='center';
+  ctx.fillText('🧼', w/2, 60);
+  ctx.fillStyle='#333'; ctx.font='bold 18px Arial';
+  ctx.fillText('CLEAN HANDS,', w/2, 140);
+  ctx.fillText('HAPPY HOME', w/2, 165);
+  ctx.strokeStyle='#2a6b3a'; ctx.lineWidth=4; ctx.strokeRect(14,14,w-28,h-28);
+}
+function familyPhotoPoster(ctx,w,h){
+  ctx.fillStyle='#fffdf5'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#cfe8ff'; ctx.fillRect(20,20,w-40,h-90);
+  ctx.fillStyle='#c07a3e'; ctx.beginPath(); ctx.arc(w*0.4,h*0.55,30,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#8d6e63'; ctx.beginPath(); ctx.arc(w*0.62,h*0.6,26,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#333'; ctx.font='20px "Trebuchet MS"'; ctx.textAlign='center';
+  ctx.fillText('Home Sweet Home', w/2, h-40);
+}
+function mountainPoster(ctx,w,h){
+  ctx.fillStyle='#dff0ff'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#7a9bbf'; ctx.beginPath(); ctx.moveTo(0,h*0.6); ctx.lineTo(w*0.3,h*0.3); ctx.lineTo(w*0.55,h*0.55); ctx.lineTo(w*0.8,h*0.25); ctx.lineTo(w,h*0.5); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.fill();
+  ctx.fillStyle='#50708f'; ctx.beginPath(); ctx.moveTo(w*0.2,h*0.65); ctx.lineTo(w*0.45,h*0.4); ctx.lineTo(w*0.7,h*0.68); ctx.lineTo(0.9*w,h*0.52); ctx.lineTo(w,h*0.7); ctx.lineTo(w,h); ctx.lineTo(w*0.2,h); ctx.fill();
+}
+function calendarPoster(ctx,w,h){
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#d62828'; ctx.fillRect(0,0,w,40);
+  ctx.fillStyle='#fff'; ctx.font='bold 20px Arial'; ctx.textAlign='center';
+  ctx.fillText('MEDICATION', w/2, 27);
+  ctx.strokeStyle='#ccc';
+  for(let i=1;i<7;i++){ ctx.beginPath(); ctx.moveTo(10,40+i*38); ctx.lineTo(w-10,40+i*38); ctx.stroke(); }
+  ctx.fillStyle='#333'; ctx.font='14px Arial';
+  for(let i=0;i<6;i++){ ctx.fillText('— reminder —', w/2, 70+i*38); }
+}
+const posterSpots = [
+  {fn:handwashPoster, x:-10.9, z:9.4, ry:-Math.PI/2},
+  {fn:familyPhotoPoster, x:0, z:-ROOM+0.17, ry:0},
+  {fn:mountainPoster, x:-6, z:-ROOM+0.17, ry:0},
+  {fn:calendarPoster, x:-10.9, z:-6.5, ry:Math.PI/2},
+];
+for(const p of posterSpots){
+  const poster = posterMesh(p.fn);
+  poster.position.set(p.x, 2.1, p.z);
+  poster.rotation.y = p.ry;
+  scene.add(poster);
+}
+// small corkboard near the med station
+const cork = corkboardMesh();
+cork.position.set(-7.7,1.9,-10.85);
+scene.add(cork);
+
+// bookshelf with colorful books, near the med station
+function bookshelfMesh(){
+  const g = new THREE.Group();
+  const frame = rbox(0.9,1.5,0.3,0x6b4a2e,0.03,0.6);
+  frame.position.y = 0.75;
+  g.add(frame);
+  for(const shelfY of [0.3,0.75,1.2]){
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.82,0.04,0.26), stdMat(0x7a5736,0.5));
+    shelf.position.y = shelfY;
+    g.add(shelf);
+    const colors = [0xd62828,0xffb703,0x2a6b3a,0x457b9d,0x9a5e2c,0xe0a8c9];
+    let bx = -0.35;
+    const count = 4+Math.floor(Math.random()*2);
+    for(let i=0;i<count;i++){
+      const b = bookMesh(colors[Math.floor(Math.random()*colors.length)], bx, shelfY, 0);
+      g.add(b);
+      bx += 0.14;
+    }
+  }
+  return g;
+}
+const shelf = bookshelfMesh();
+shelf.position.set(-11.2,0,-6.2);
+shelf.rotation.y = Math.PI/2;
+scene.add(shelf);
+addCollider(-11.2,-6.2,0.5);
+
+// counter clutter near sink stations (soap + towel)
+function sinkClutter(x,z,ry){
+  const soap = soapDispenserMesh();
+  soap.position.set(x,0.9,z); scene.add(soap);
+  const towel = towelMesh();
+  towel.position.set(x+0.25,0.92,z);
+  towel.rotation.y = ry;
+  scene.add(towel);
+}
+sinkClutter(-7.6+0.5,10.5,0.3);
+sinkClutter(8.2-0.5,7.5,0.3);
+
+// cutting board / counter clutter near insulin countertop
+const cuttingBoard = cuttingBoardMesh();
+cuttingBoard.position.set(9.6,0.9,10.9);
+scene.add(cuttingBoard);
+
+// coat rack + shoe mat near the "door" at the EpiPen station
+const rack = coatRackMesh();
+rack.position.set(11.3,0,-7.5);
+scene.add(rack);
+addCollider(11.3,-7.5,0.35);
+const mat1 = shoeMatMesh();
+mat1.position.set(11.6,0,-8.3);
+scene.add(mat1);
+
+// a tiny rug under each of the four stations, for visual zoning
+scene.add((()=>{ const r = rugMesh(1.5, 0x6b8f71, 0x4a6b54); r.position.set(-9,0.005,-7.7); return r; })());
+scene.add((()=>{ const r = rugMesh(1.5, 0xd98e5a, 0xb5793f); r.position.set(9,0.005,-7.7); return r; })());
+scene.add((()=>{ const r = rugMesh(1.5, 0x8ecae6, 0x457b9d); r.position.set(-9,0.005,8.6); return r; })());
+scene.add((()=>{ const r = rugMesh(1.5, 0xffd166, 0xffb703); r.position.set(9,0.005,8.6); return r; })());
+
+// squirrel-themed easter egg: a cozy pet bed with an acorn toy near Chip's spawn
+const petBed = petBedMesh();
+petBed.position.set(1.4,0,3.3);
+scene.add(petBed);
+const acornLoose = acornMesh();
+acornLoose.scale.set(1.8,1.8,1.8);
+acornLoose.position.set(-1.2,0.03,3.1);
+scene.add(acornLoose);
+
+/* ================= CHIP CHILLBILL — squirrel x platypus companion ================= */
+function buildChip(){
+  const g = new THREE.Group();
+  const fur = stdMat(0xc07a3e, 0.65, 0.02);
+  const furDark = stdMat(0x9a5e2c, 0.65, 0.02);
+  const cream = stdMat(0xf3e3c0, 0.6, 0.02);
+  const billMat = stdMat(0x3c3c3c, 0.35, 0.1);
+  const footMat = stdMat(0xffb703, 0.4, 0.05);
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3,20,20), fur);
+  body.scale.set(1,1.25,0.95);
+  body.position.y = 0.42;
+  body.castShadow = true;
+  g.add(body);
+
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.2,16,16), cream);
+  belly.scale.set(0.85,1.05,0.5);
+  belly.position.set(0,0.4,0.22);
+  g.add(belly);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22,20,20), fur);
+  head.position.set(0,0.85,0.06);
+  head.castShadow = true;
+  g.add(head);
+
+  const bill = new THREE.Mesh(new THREE.SphereGeometry(0.15,16,10), billMat);
+  bill.scale.set(1.25,0.3,0.85);
+  bill.position.set(0,0.78,0.28);
+  g.add(bill);
+  g.userData.bill = bill;
+
+  [[-0.15,1.02,0.0],[0.15,1.02,0.0]].forEach(p=>{
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08,12,12), fur);
+    ear.scale.set(0.7,1,0.4);
+    ear.position.set(...p);
+    g.add(ear);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.05,10,10), cream);
+    inner.scale.set(0.6,0.9,0.3);
+    inner.position.set(p[0], p[1]-0.01, p[2]+0.02);
+    g.add(inner);
+  });
+
+  [[-0.08,0.88,0.22],[0.08,0.88,0.22]].forEach(p=>{
+    const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,12), new THREE.MeshStandardMaterial({color:0xffffff}));
+    eyeWhite.position.set(...p);
+    g.add(eyeWhite);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024,10,10), new THREE.MeshStandardMaterial({color:0x1a1a1a}));
+    pupil.position.set(p[0], p[1], p[2]+0.03);
+    g.add(pupil);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.008,8,8), new THREE.MeshBasicMaterial({color:0xffffff}));
+    shine.position.set(p[0]+0.012, p[1]+0.012, p[2]+0.045);
+    g.add(shine);
+  });
+
+  function makeArm(side){
+    const armGroup = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.22,4,8), fur);
+    upper.rotation.z = side * 0.5;
+    upper.position.set(side*0.1,-0.02,0);
+    armGroup.add(upper);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.06,12,12), cream);
+    paw.position.set(side*0.2,-0.15,0.03);
+    armGroup.add(paw);
+    armGroup.position.set(side*0.28,0.55,0.08);
+    return armGroup;
+  }
+  const armL = makeArm(-1); const armR = makeArm(1);
+  g.add(armL); g.add(armR);
+  g.userData.armR = armR;
+
+  function makeLeg(side){
+    const legGroup = new THREE.Group();
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.18,4,8), furDark);
+    legGroup.add(thigh);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.075,12,12), footMat);
+    foot.scale.set(1.3,0.5,1.6);
+    foot.position.set(0,-0.14,0.04);
+    legGroup.add(foot);
+    legGroup.position.set(side*0.14,0.12,0.02);
+    return legGroup;
+  }
+  g.add(makeLeg(-1));
+  g.add(makeLeg(1));
+
+  const tailGroup = new THREE.Group();
+  const tailSegs = 5;
+  for(let i=0;i<tailSegs;i++){
+    const t = i/(tailSegs-1);
+    const r = 0.17 - t*0.07;
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(r,14,14),
+      new THREE.MeshStandardMaterial({color: new THREE.Color(0xc07a3e).lerp(new THREE.Color(0xf3e3c0), t), roughness:0.7}));
+    const ang = -0.3 + t*1.9;
+    const dist = 0.18 + t*0.32;
+    seg.position.set(0, 0.25 + Math.sin(ang)*dist*0.9, -0.28 - Math.cos(ang)*dist*0.55 + t*0.1);
+    seg.castShadow = true;
+    tailGroup.add(seg);
+  }
+  g.add(tailGroup);
+  g.userData.tail = tailGroup;
+
+  g.scale.set(1.5,1.5,1.5);
+  return g;
+}
+const chip = buildChip();
+chip.position.set(0,0,2.5);
+scene.add(chip);
+let chipBounceT = 0;
+
+function updateChip(dt){
+  chipBounceT += dt;
+  chip.position.y = Math.sin(chipBounceT*2.2)*0.05;
+  if(chip.userData.target){
+    chip.position.x += (chip.userData.target.x - chip.position.x)*0.04;
+    chip.position.z += (chip.userData.target.z - chip.position.z)*0.04;
+  }
+  chip.userData.tail.rotation.z = Math.sin(chipBounceT*1.6)*0.12;
+  chip.userData.armR.rotation.z = Math.sin(chipBounceT*3)*0.15 - 0.2;
+  const dx = camera.position.x - chip.position.x, dz = camera.position.z - chip.position.z;
+  chip.rotation.y = Math.atan2(dx,dz);
+}
+
+/* ================= CHIP SPEAKS ================= */
+const subtitleBox = document.getElementById('subtitleBox');
+const speakerText = document.getElementById('speakerText');
+let subtitleTimer;
+let cachedVoices = [];
+function loadVoices(){ cachedVoices = speechSynthesis.getVoices(); }
+if('speechSynthesis' in window){
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+function pickNarratorVoice(){
+  const preferred = ['Google UK English Male','Microsoft David','Microsoft Guy','Microsoft Ryan','Daniel','Fred','Alex','Arthur','Oliver'];
+  for(const name of preferred){
+    const v = cachedVoices.find(v=>v.name.includes(name));
+    if(v) return v;
+  }
+  let v = cachedVoices.find(v=>v.lang && v.lang.startsWith('en') && /male/i.test(v.name));
+  if(v) return v;
+  return cachedVoices.find(v=>v.lang && v.lang.startsWith('en')) || null;
+}
+let billAnim = null;
+function chipSay(text){
+  speakerText.textContent = text;
+  subtitleBox.style.display = 'block';
+  clearTimeout(subtitleTimer);
+  subtitleTimer = setTimeout(()=>subtitleBox.style.display='none', Math.max(2800, text.length*65));
+  if(document.getElementById('voiceCheck').checked && 'speechSynthesis' in window){
+    try{
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickNarratorVoice();
+      if(v) u.voice = v;
+      u.pitch = 0.65; u.rate = 0.93;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  const bill = chip.userData.bill;
+  clearInterval(billAnim);
+  let t=0; billAnim=setInterval(()=>{ t++; bill.rotation.x = Math.sin(t)*0.2; if(t>8){clearInterval(billAnim); bill.rotation.x=0;} },80);
+}
+function beep(freq=440, dur=0.15, type='sine'){
+  try{
+    const ctx = window._audioCtx || (window._audioCtx = new (window.AudioContext||window.webkitAudioContext)());
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type=type; o.frequency.value=freq; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+dur);
+    o.start(); o.stop(ctx.currentTime+dur);
+  }catch(e){}
+}
+
+/* ================= MODAL HELPERS ================= */
+function openModal(id){
+  document.getElementById(id).classList.add('show');   // add class FIRST so the unlock handler sees a modal
+  hideBlocker();
+  for(const k in keys) keys[k] = false;
+  if(controls.isLocked) controls.unlock();
+  // Randomize which side each option sits on, so the "right" choice can't just be
+  // memorized by button position across playthroughs.
+  document.querySelectorAll('#'+id+' .choiceGroup').forEach(group=>{
+    const kids = Array.from(group.children);
+    if(kids.length>1 && Math.random()<0.5){ group.appendChild(kids[0]); }
+  });
+}
+window.closeModal = function(id){
+  document.getElementById(id).classList.remove('show');
+  // Defer + re-check: if another modal opens right away we must NOT grab the pointer.
+  setTimeout(()=>{ if(!anyModalOpen() && !controls.isLocked) controls.lock(); }, 40);
+};
+function openSuccess(title, text){
+  document.getElementById('successTitle').textContent = title;
+  document.getElementById('successText').textContent = text;
+  openModal('modal-success');
+  beep(880,0.2); setTimeout(()=>beep(1320,0.25),150);
+}
+
+/* ================= HEALTH SYSTEM ================= */
+let health = 100;
+const healthFill = document.getElementById('healthBarFill');
+const healthNum = document.getElementById('healthNum');
+function updateHealthUI(){
+  healthFill.style.width = health+'%';
+  healthNum.textContent = Math.max(0,Math.round(health));
+  if(health>60) healthFill.style.background = 'linear-gradient(90deg,#8affa0,#ffd166)';
+  else if(health>30) healthFill.style.background = 'linear-gradient(90deg,#ffd166,#ffb703)';
+  else healthFill.style.background = 'linear-gradient(90deg,#d62828,#ff6b6b)';
+}
+function wrongAction(amount){
+  health = Math.max(0, health - amount);
+  updateHealthUI();
+  const flash = document.getElementById('damageFlash');
+  flash.style.background = 'rgba(214,40,40,0.35)';
+  setTimeout(()=>flash.style.background='rgba(214,40,40,0.0)', 180);
+  beep(140,0.2,'sawtooth');
+  if(health<=0){
+    openModal('modal-gameover');
+  }
+}
+window.restoreHealth = function(){
+  health = 100; updateHealthUI();
+  closeModal('modal-gameover');
+  chipSay("There we go — fresh start. Take your time, I'm right here with you.");
+};
+updateHealthUI();
+
+/* ================= PROP BUILDERS ================= */
+function pillBottleMesh(labelText, bottleColor=0xd9822b){
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshPhysicalMaterial({color:bottleColor, roughness:0.25, transmission:0.15, thickness:0.3});
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.26,20), bodyMat);
+  body.position.y = 0.13; body.castShadow = true;
+  g.add(body);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,0.09,20), stdMat(0xffffff,0.5));
+  cap.position.y = 0.3;
+  g.add(cap);
+  for(let i=0;i<24;i++){
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.004,0.08,0.01), stdMat(0xe6e6e6,0.5));
+    const a = i/24*Math.PI*2;
+    ridge.position.set(Math.cos(a)*0.117, 0.3, Math.sin(a)*0.117);
+    ridge.rotation.y = a;
+    g.add(ridge);
+  }
+  const labelTex = canvasTexture((ctx,w,h)=>{
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#cccccc'; ctx.strokeRect(2,2,w-4,h-4);
+    ctx.fillStyle='#111'; ctx.font='bold 20px Arial'; ctx.textAlign='center';
+    ctx.fillText(labelText.name, w/2, 30);
+    ctx.font='13px Arial';
+    ctx.fillText(labelText.dose, w/2, 55);
+    ctx.fillText(labelText.freq, w/2, 75);
+  },220,110);
+  const labelPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.1), new THREE.MeshBasicMaterial({map:labelTex, transparent:true}));
+  labelPlane.position.set(0,0.13,0.112);
+  g.add(labelPlane);
+  return g;
+}
+function epiPenMesh(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.32,16), stdMat(0xff8c00,0.4,0.2));
+  body.rotation.z = Math.PI/2; body.castShadow = true;
+  g.add(body);
+  const capBlue = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.07,16), stdMat(0x2a6fdb,0.4,0.2));
+  capBlue.rotation.z = Math.PI/2; capBlue.position.x = 0.19;
+  g.add(capBlue);
+  const tipOrange = new THREE.Mesh(new THREE.ConeGeometry(0.038,0.08,16), stdMat(0xff6f00,0.4,0.2));
+  tipOrange.rotation.z = -Math.PI/2; tipOrange.position.x = -0.2;
+  g.add(tipOrange);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.037,0.037,0.015,16), stdMat(0x222222,0.6));
+  stripe.rotation.z = Math.PI/2; stripe.position.x = 0.1;
+  g.add(stripe);
+  return g;
+}
+function epiCaseMesh(){
+  const base = rbox(0.5,0.12,0.22,0xffe3cf,0.03,0.6);
+  const lid = rbox(0.5,0.05,0.22,0xff8c00,0.03,0.5);
+  lid.position.y = 0.08;
+  const g = new THREE.Group(); g.add(base); g.add(lid);
+  return g;
+}
+function nutrientBagMesh(){
+  const g = new THREE.Group();
+  const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.32,4,10), new THREE.MeshPhysicalMaterial({color:0xfff2c7, transparent:true, opacity:0.75, roughness:0.2, transmission:0.5}));
+  bag.scale.set(0.55,1,0.3);
+  g.add(bag);
+  const port = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.07,12), stdMat(0x3a86c8,0.4));
+  port.position.y = -0.32;
+  g.add(port);
+  const hookHole = new THREE.Mesh(new THREE.TorusGeometry(0.03,0.01,8,16), stdMat(0xffffff,0.5));
+  hookHole.position.y = 0.33;
+  g.add(hookHole);
+  return g;
+}
+function syringeMesh(small=false){
+  const g = new THREE.Group();
+  const scale = small?0.7:1;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.26*scale,14), new THREE.MeshPhysicalMaterial({color:0xdceeff, transparent:true, opacity:0.5, roughness:0.1, transmission:0.6}));
+  barrel.rotation.z = Math.PI/2;
+  g.add(barrel);
+  const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.14*scale,10), stdMat(0xff7b7b,0.4));
+  plunger.rotation.z = Math.PI/2; plunger.position.x = 0.17*scale;
+  g.add(plunger);
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.006,0.1*scale,8), stdMat(0xcccccc,0.2,0.8));
+  needle.rotation.z = -Math.PI/2; needle.position.x = -0.18*scale;
+  g.add(needle);
+  return g;
+}
+function insulinVialMesh(){
+  const g = new THREE.Group();
+  const vial = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.16,16), new THREE.MeshPhysicalMaterial({color:0xcfe8ff, transparent:true, opacity:0.55, roughness:0.15, transmission:0.5}));
+  vial.position.y = 0.08;
+  g.add(vial);
+  const stopper = new THREE.Mesh(new THREE.CylinderGeometry(0.062,0.062,0.03,16), stdMat(0x333333,0.5));
+  stopper.position.y = 0.17;
+  g.add(stopper);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.058,0.058,0.02,16), stdMat(0xffb703,0.4));
+  cap.position.y = 0.19;
+  g.add(cap);
+  const labelTex = canvasTexture((ctx,w,h)=>{
+    ctx.fillStyle='#ffffff'; roundRect(ctx,0,0,w,h,10); ctx.fill();
+    ctx.fillStyle='#1b2740'; ctx.font='bold 16px Arial'; ctx.textAlign='center';
+    ctx.fillText('INSULIN',w/2,h/2+5);
+  },110,50);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.1,0.045), new THREE.MeshBasicMaterial({map:labelTex, transparent:true}));
+  lbl.position.set(0,0.08,0.061);
+  g.add(lbl);
+  return g;
+}
+function juiceBoxMesh(){
+  const g = new THREE.Group();
+  const boxMesh = rbox(0.1,0.16,0.07,0xffcc33,0.01,0.7);
+  g.add(boxMesh);
+  const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.08,8), stdMat(0xff4d6d,0.4));
+  straw.position.set(0.02,0.1,0); straw.rotation.z = 0.3;
+  g.add(straw);
+  return g;
+}
+function sharpsBinMesh(){
+  const g = new THREE.Group();
+  const body = rbox(0.4,0.5,0.4,0xd62828,0.04,0.6);
+  body.position.y = 0.25;
+  g.add(body);
+  const lid = rbox(0.42,0.08,0.42,0x1a1a1a,0.03,0.5);
+  lid.position.y = 0.52;
+  g.add(lid);
+  const bioTex = canvasTexture((ctx,w,h)=>{
+    ctx.fillStyle='#d62828'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(w/2,h/2,h*0.3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 18px Arial'; ctx.textAlign='center';
+    ctx.fillText('SHARPS', w/2, h-10);
+  },100,100);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2), new THREE.MeshBasicMaterial({map:bioTex, transparent:true}));
+  sign.position.set(0,0.3,0.21);
+  g.add(sign);
+  return g;
+}
+function glucometerMesh(){
+  const g = new THREE.Group();
+  const body = rbox(0.16,0.09,0.06,0x457b9d,0.02,0.4);
+  g.add(body);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.1,0.05), new THREE.MeshStandardMaterial({color:0x8affa0, emissive:0x2a6b3a, emissiveIntensity:0.4}));
+  screen.position.set(0,0.015,0.031);
+  g.add(screen);
+  return g;
+}
+function mannequinArmMesh(){
+  const g = new THREE.Group();
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.09,0.55,14), stdMat(0xf1c27d,0.6));
+  upper.rotation.z = Math.PI/2;
+  g.add(upper);
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.07,0.5,14), stdMat(0xf1c27d,0.6));
+  fore.rotation.z = Math.PI/2; fore.position.set(0.5,-0.12,0);
+  g.add(fore);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.04,12), stdMat(0xffffff,0.4));
+  cap.rotation.z = Math.PI/2; cap.position.set(0.25,-0.06,0.06);
+  g.add(cap);
+  return g;
+}
+function fridgeMesh(){
+  const g = new THREE.Group();
+  const body = rbox(1.1,2.0,1.0,0xf4f7f8,0.08,0.3);
+  body.position.y = 1.0;
+  g.add(body);
+  const handle1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.02,0.4,4,8), stdMat(0xbbbbbb,0.3,0.5));
+  handle1.position.set(0.4,1.4,0.52); handle1.rotation.z=Math.PI/2;
+  g.add(handle1);
+  const handle2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.02,0.3,4,8), stdMat(0xbbbbbb,0.3,0.5));
+  handle2.position.set(0.4,0.7,0.52); handle2.rotation.z=Math.PI/2;
+  g.add(handle2);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.02,0.02), stdMat(0xdddddd,0.3));
+  seam.position.set(0,1.55,0.5);
+  g.add(seam);
+  return g;
+}
+function sinkMesh(){
+  const g = new THREE.Group();
+  const counter = rbox(1.0,0.9,0.6,0xffffff,0.04,0.3);
+  counter.position.y = 0.45;
+  g.add(counter);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.22,0.12,20), stdMat(0xcccccc,0.3,0.4));
+  basin.position.set(0,0.85,0);
+  g.add(basin);
+  const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.3,10), stdMat(0xaaaaaa,0.3,0.6));
+  faucet.position.set(0,1.1,-0.2);
+  g.add(faucet);
+  const spout = new THREE.Mesh(new THREE.TorusGeometry(0.1,0.015,8,16,Math.PI), stdMat(0xaaaaaa,0.3,0.6));
+  spout.position.set(0,1.22,-0.1); spout.rotation.x = Math.PI/2;
+  g.add(spout);
+  return g;
+}
+
+/* ================= STATION 1: MEDICATION (back-left corner) ================= */
+const medCenter = new THREE.Vector3(-9,0,-9);
+scene.add((()=>{ const c = rbox(2.4,0.95,1.2,0xb97a4d,0.08,0.7); c.position.set(medCenter.x,0.48,medCenter.z+2.5); return c; })());
+scene.add((()=>{ const cab = rbox(1.4,1.9,0.5,0x6b8f71,0.1,0.6); cab.position.set(medCenter.x,2.15,medCenter.z); return cab; })());
+const bottle1 = pillBottleMesh({name:'OXYCODONE 5mg', dose:'Take 1 tablet', freq:'Every 6 hours'});
+bottle1.position.set(medCenter.x+0.3,0.95,medCenter.z+2.3);
+scene.add(bottle1);
+hotspot('pillBottle', new THREE.Vector3(medCenter.x+0.3,1.0,medCenter.z+2.3), 0xffffff, 'Pill Bottle', 0.2);
+hotspot('cabinet', new THREE.Vector3(medCenter.x,2.1,medCenter.z+0.28), 0x2a4a2a, 'Medicine Cabinet', 0.3);
+const bottleDecoy = pillBottleMesh({name:'OXYCODONE 5mg', dose:'Take 1 tablet', freq:'Every 6 hours'}, 0xd9822b);
+bottleDecoy.position.set(medCenter.x-0.6,0.95,medCenter.z+2.3);
+bottleDecoy.visible = false;
+hotspot('counterDecoy', new THREE.Vector3(medCenter.x-0.6,0.95,medCenter.z+2.3), 0xcccccc, 'Leave on Counter', 0.2);
+
+const clockGroup = new THREE.Group();
+clockGroup.position.set(medCenter.x+1.3,2.2,medCenter.z+0.17);
+const clockFace3D = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.04,28), stdMat(0xfffbe9,0.5));
+clockFace3D.rotation.x = Math.PI/2;
+clockGroup.add(clockFace3D);
+const clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.32,0.025,8,28), stdMat(0xffb703,0.4));
+clockGroup.add(clockRim);
+const hourHand3D = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.15,0.01), stdMat(0x1b2740,0.4));
+hourHand3D.position.set(0,0.06,0.025); clockGroup.add(hourHand3D);
+scene.add(clockGroup);
+hotspot('wallClock', new THREE.Vector3(medCenter.x+1.3,2.2,medCenter.z+0.3), 0xd62828, 'Wall Clock', 0.25);
+
+/* ================= STATION 2: EPIPEN (back-right corner) ================= */
+const epiCenter = new THREE.Vector3(9,0,-9);
+scene.add((()=>{ const c = rbox(2.4,0.95,1.2,0xb97a4d,0.08,0.7); c.position.set(epiCenter.x,0.48,epiCenter.z+2.5); return c; })());
+scene.add((()=>{ const t = rbox(1.0,0.9,1.3,0x8d8060,0.06,0.6); t.position.set(epiCenter.x-2.5,0.45,epiCenter.z+0.5); return t; })());
+const snackGroup = new THREE.Group();
+const snackBar = rbox(0.16,0.05,0.09,0xc2222d,0.015,0.4);
+snackGroup.add(snackBar);
+const snackSign = makeSignSprite('⚠ Contains Peanuts', 0.6);
+snackSign.position.y = 0.25;
+snackGroup.add(snackSign);
+snackGroup.position.set(epiCenter.x-2.5,0.95,epiCenter.z+0.5);
+scene.add(snackGroup);
+hotspot('snack', new THREE.Vector3(epiCenter.x-2.5,0.95,epiCenter.z+0.5), 0xffc971, 'Mystery Snack', 0.18);
+
+const epiCase3D = epiCaseMesh();
+epiCase3D.position.set(epiCenter.x+0.3,0.95,epiCenter.z+2.3);
+scene.add(epiCase3D);
+const epiPen3D = epiPenMesh();
+epiPen3D.position.set(epiCenter.x+0.3,1.08,epiCenter.z+2.3);
+scene.add(epiPen3D);
+hotspot('epiCase', new THREE.Vector3(epiCenter.x+0.3,1.0,epiCenter.z+2.3), 0xd62828, 'EpiPen Case', 0.25);
+
+scene.add((()=>{ const d = rbox(1.3,2.15,0.18,0x8d6e63,0.05,0.5); d.position.set(epiCenter.x+2.85,1.1,epiCenter.z-0.5); return d; })());
+scene.add((()=>{ const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04,10,10), stdMat(0xffd166,0.3,0.5)); knob.position.set(epiCenter.x+2.4,1.0,epiCenter.z-0.4); return knob; })());
+hotspot('door', new THREE.Vector3(epiCenter.x+2.8,1.1,epiCenter.z-0.3), 0x3a2a1a, 'Door — Go to Hospital', 0.3);
+
+/* ================= STATION 3: PICC LINE (front-left corner) ================= */
+const piccCenter = new THREE.Vector3(-9,0,9);
+const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2.3,10), stdMat(0xcccccc,0.3,0.6));
+ivPole.position.set(piccCenter.x,1.15,piccCenter.z);
+scene.add(ivPole);
+const ivBase = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.04,16), stdMat(0xbbbbbb,0.3,0.6));
+ivBase.position.set(piccCenter.x,0.02,piccCenter.z);
+scene.add(ivBase);
+const ivHook3D = new THREE.Mesh(new THREE.TorusGeometry(0.08,0.015,8,16), stdMat(0xcccccc,0.3,0.6));
+ivHook3D.position.set(piccCenter.x,2.3,piccCenter.z); ivHook3D.rotation.x = Math.PI/2;
+scene.add(ivHook3D);
+const bag3D = nutrientBagMesh();
+bag3D.position.set(piccCenter.x+0.35,2.05,piccCenter.z);
+bag3D.visible = false;
+scene.add(bag3D);
+hotspot('nutrientBag', new THREE.Vector3(piccCenter.x,1.4,piccCenter.z+0.6), 0xdde9f5, 'Nutrient Bag', 0.22);
+hotspot('ivHook', new THREE.Vector3(piccCenter.x,2.3,piccCenter.z), 0x999999, 'IV Pole Hook', 0.2);
+hotspot('tubingSpike', new THREE.Vector3(piccCenter.x+0.35,1.7,piccCenter.z), 0xffffff, 'Tubing Spike', 0.2);
+
+const piccSink = sinkMesh();
+piccSink.position.set(piccCenter.x+1.6,0,piccCenter.z+1);
+scene.add(piccSink);
+hotspot('sinkPicc', new THREE.Vector3(piccCenter.x+1.6,1.1,piccCenter.z+1), 0x66ccff, 'Sink — Wash Hands', 0.3);
+
+const mannArm = mannequinArmMesh();
+mannArm.position.set(piccCenter.x+2.3,1.0,piccCenter.z-0.5);
+scene.add(mannArm);
+hotspot('piccCap', new THREE.Vector3(piccCenter.x+2.5,0.94,piccCenter.z-0.44), 0xffb703, 'PICC Line Cap', 0.18);
+
+/* ================= STATION 4: INSULIN (front-right corner
